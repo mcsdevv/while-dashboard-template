@@ -1,6 +1,6 @@
 {
   "name": "while-dashboard",
-  "version": "1.41.5",
+  "version": "1.41.6",
   "private": true,
   "scripts": {
     "dev": "PORT=3000 tsx ../../scripts/dev-with-port-fallback.ts",
@@ -20,7 +20,7 @@
     "@googleapis/calendar": "^9.0.0",
     "@notionhq/client": "^2.2.15",
     "@tailwindcss/postcss": "^4.1.18",
-    "@upstash/redis": "^1.36.0",
+    "@upstash/redis": "^1.41.1",
     "canvas-confetti": "^1.9.4",
     "date-fns": "^4.1.0",
     "geist": "^1.5.1",
