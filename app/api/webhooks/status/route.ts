@@ -173,7 +173,14 @@ export async function GET() {
       logs,
       rawState: {
         googleChannel: channel,
-        notionSubscription: subscription,
+        // Never expose the real verification token here; the signed-in
+        // owner's one read path is GET /api/setup/sync while pending.
+        notionSubscription: subscription
+          ? {
+              ...subscription,
+              verificationToken: subscription.verificationToken === "pending" ? "pending" : "set",
+            }
+          : null,
       },
     };
 

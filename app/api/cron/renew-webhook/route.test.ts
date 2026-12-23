@@ -30,13 +30,16 @@ const replacement = {
   resourceId: "new-resource",
   expiration: Date.now() + 7 * 86400000,
 };
-const request = () => new NextRequest("https://example.com/api/cron/renew-webhook");
+const request = () =>
+  new NextRequest("https://example.com/api/cron/renew-webhook", {
+    headers: { authorization: "Bearer test-cron-secret" },
+  });
 
 describe("daily webhook renewal", () => {
   beforeEach(() => {
     vi.resetAllMocks();
     vi.useFakeTimers();
-    vi.stubEnv("CRON_SECRET", "");
+    vi.stubEnv("CRON_SECRET", "test-cron-secret");
     vi.mocked(acquireLock).mockResolvedValue(vi.fn().mockResolvedValue(undefined));
     vi.mocked(getWebhookChannel).mockResolvedValue({
       ...channel,
@@ -79,6 +82,12 @@ describe("daily webhook renewal", () => {
 
   test("checks cron authorization before touching webhooks", async () => {
     vi.stubEnv("CRON_SECRET", "secret");
+    expect((await GET(request())).status).toBe(401);
+    expect(acquireLock).not.toHaveBeenCalled();
+  });
+
+  test("rejects every request when CRON_SECRET is unset", async () => {
+    vi.stubEnv("CRON_SECRET", "");
     expect((await GET(request())).status).toBe(401);
     expect(acquireLock).not.toHaveBeenCalled();
   });

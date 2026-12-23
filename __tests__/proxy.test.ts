@@ -1,145 +1,170 @@
-import { describe, expect, it } from "vitest";
+import { NextRequest } from "next/server";
+import { beforeEach, describe, expect, it, vi } from "vitest";
 
-/**
- * Tests for authentication proxy route protection
- */
-describe("Proxy", () => {
-  describe("Public Routes", () => {
-    it("should allow access to auth endpoints", () => {
-      const publicPaths = [
-        "/api/auth/signin",
-        "/api/auth/signout",
-        "/api/auth/callback/google",
-        "/api/auth/session",
-      ];
+const state = vi.hoisted(() => ({
+  session: null as { user: { email: string; name: string } } | null,
+  configured: true,
+}));
 
-      for (const path of publicPaths) {
-        expect(path.startsWith("/api/auth/")).toBe(true);
-      }
-    });
+vi.mock("@/lib/env", () => ({
+  isAuthConfigured: () => state.configured,
+}));
 
-    it("should allow access to cron endpoints", () => {
-      const cronPaths = ["/api/cron/sync-notion", "/api/cron/renew-webhook"];
+// Emulate the Auth.js wrapper: call the proxy handler with req.auth populated.
+vi.mock("@/lib/auth", () => ({
+  auth: (handler: (req: unknown) => unknown) => async (req: NextRequest) =>
+    handler({ nextUrl: req.nextUrl, auth: state.session }),
+}));
 
-      for (const path of cronPaths) {
-        expect(path.startsWith("/api/cron/")).toBe(true);
-      }
-    });
+import { config, proxy } from "../proxy";
 
-    it("should allow access to webhook endpoints", () => {
-      const webhookPaths = ["/api/webhooks/google-calendar", "/api/webhooks/notion"];
+const run = proxy as unknown as (req: NextRequest) => Promise<Response>;
 
-      for (const path of webhookPaths) {
-        expect(path.startsWith("/api/webhooks/")).toBe(true);
-      }
-    });
+function call(path: string): Promise<Response> {
+  return run(new NextRequest(`https://example.com${path}`));
+}
 
-    it("should allow access to static files", () => {
-      const staticPaths = [
-        "/_next/static/css/app.css",
-        "/_next/static/chunks/main.js",
-        "/static/logo.png",
-        "/favicon.ico",
-        "/robots.txt",
-      ];
+function expectAllowed(response: Response) {
+  expect(response.status).toBe(200);
+  expect(response.headers.get("x-middleware-next")).toBe("1");
+}
 
-      for (const path of staticPaths) {
-        const isPublic =
-          path.startsWith("/_next/") || path.startsWith("/static/") || path.includes(".");
-        expect(isPublic).toBe(true);
-      }
-    });
+function expectRedirectToSignIn(response: Response, originalPath: string) {
+  expect(response.status).toBe(307);
+  const location = new URL(response.headers.get("location") ?? "");
+  expect(location.pathname).toBe("/api/auth/signin");
+  expect(location.searchParams.get("callbackUrl")).toBe(`https://example.com${originalPath}`);
+}
+
+// Every API route in app/api that is not session-exempt. The webhook and
+// cron receivers authenticate themselves; /api/webhooks/status is a read
+// endpoint and is not exempt.
+const PROTECTED_API_ROUTES = [
+  "/api/activity/abc-123",
+  "/api/events",
+  "/api/events/abc-123",
+  "/api/metrics",
+  "/api/settings",
+  "/api/settings/field-mapping",
+  "/api/settings/reset",
+  "/api/settings/test",
+  "/api/setup/field-mapping",
+  "/api/setup/google/calendars",
+  "/api/setup/google/validate",
+  "/api/setup/notion",
+  "/api/setup/notion/database",
+  "/api/setup/notion/property",
+  "/api/setup/notion/property/Name",
+  "/api/setup/notion/validate",
+  "/api/setup/status",
+  "/api/setup/sync",
+  "/api/setup/sync/verify-notion",
+  "/api/setup/test",
+  "/api/status",
+  "/api/sync/backfill/fields",
+  "/api/sync/historical",
+  "/api/sync/trigger",
+  "/api/webhooks/status",
+];
+
+const EXEMPT_PATHS = [
+  "/api/auth/session",
+  "/api/auth/signin",
+  "/api/auth/callback/google",
+  "/api/cron/sync-notion",
+  "/api/cron/renew-webhook",
+  "/api/admin/webhook/setup",
+  "/api/webhooks/notion",
+  "/api/webhooks/google-calendar",
+  "/_next/static/chunks/main.js",
+  "/favicon.ico",
+  "/icon-no-bg.svg",
+];
+
+const PROTECTED_PAGES = [
+  "/",
+  "/setup",
+  "/setup/1",
+  "/calendar",
+  "/events",
+  "/settings",
+  "/webhooks",
+  "/activity",
+  "/connections",
+  "/field-mapping",
+];
+
+beforeEach(() => {
+  state.session = null;
+  state.configured = true;
+});
+
+describe("proxy signed out", () => {
+  it("returns 401 for every non-exempt API route", async () => {
+    for (const path of PROTECTED_API_ROUTES) {
+      const response = await call(path);
+      expect(response.status, path).toBe(401);
+      expect(await response.json(), path).toEqual({ error: "Unauthorized" });
+    }
   });
 
-  describe("Protected Routes", () => {
-    it("should require authentication for dashboard", () => {
-      const protectedPath = "/";
-      const isPublic =
-        protectedPath.startsWith("/api/auth/") ||
-        protectedPath.startsWith("/api/cron/") ||
-        protectedPath.startsWith("/api/webhooks/") ||
-        protectedPath.startsWith("/_next/") ||
-        protectedPath.startsWith("/static/") ||
-        protectedPath.includes(".");
-
-      expect(isPublic).toBe(false);
-    });
-
-    it("should require authentication for API endpoints", () => {
-      const protectedPaths = ["/api/metrics", "/api/status", "/api/admin/webhook/setup"];
-
-      for (const path of protectedPaths) {
-        const isPublic =
-          path.startsWith("/api/auth/") ||
-          path.startsWith("/api/cron/") ||
-          path.startsWith("/api/webhooks/");
-
-        expect(isPublic).toBe(false);
-      }
-    });
+  it("redirects pages to sign-in with a callbackUrl", async () => {
+    for (const path of PROTECTED_PAGES) {
+      expectRedirectToSignIn(await call(path), path);
+    }
   });
 
-  describe("Redirect Behavior", () => {
-    it("should redirect unauthenticated users to sign-in", () => {
-      const requestUrl = "https://example.com/dashboard";
-      const signInUrl = new URL("/api/auth/signin", requestUrl);
-      signInUrl.searchParams.set("callbackUrl", requestUrl);
+  it("allows exempt routes and static assets", async () => {
+    for (const path of EXEMPT_PATHS) {
+      expectAllowed(await call(path));
+    }
+  });
+});
 
-      expect(signInUrl.pathname).toBe("/api/auth/signin");
-      expect(signInUrl.searchParams.get("callbackUrl")).toBe(requestUrl);
-    });
-
-    it("should preserve callback URL for post-auth redirect", () => {
-      const originalUrl = "https://example.com/dashboard?tab=metrics";
-      const signInUrl = new URL("/api/auth/signin", "https://example.com");
-      signInUrl.searchParams.set("callbackUrl", originalUrl);
-
-      const callbackUrl = signInUrl.searchParams.get("callbackUrl");
-      expect(callbackUrl).toBe(originalUrl);
-    });
+describe("proxy signed in", () => {
+  beforeEach(() => {
+    state.session = { user: { email: "owner@example.com", name: "Owner" } };
   });
 
-  describe("Security Headers", () => {
-    it("should validate cron requests with CRON_SECRET header", () => {
-      const cronSecret = process.env.CRON_SECRET || "test-cron-secret";
-      expect(typeof cronSecret).toBe("string");
-      expect(cronSecret.length).toBeGreaterThan(0);
-    });
-
-    it("should validate admin requests with ADMIN_SECRET header", () => {
-      const adminSecret = process.env.ADMIN_SECRET || "test-admin-secret";
-      expect(typeof adminSecret).toBe("string");
-      expect(adminSecret.length).toBeGreaterThan(0);
-    });
+  it("allows every API route, including the setup wizard APIs", async () => {
+    for (const path of PROTECTED_API_ROUTES) {
+      expectAllowed(await call(path));
+    }
   });
 
-  describe("Route Matching", () => {
-    it("should match all routes except Next.js internals", () => {
-      // Test that protected paths should be processed by middleware
-      const protectedPaths = ["/", "/dashboard", "/api/metrics"];
+  it("allows pages, including the setup wizard", async () => {
+    for (const path of PROTECTED_PAGES) {
+      expectAllowed(await call(path));
+    }
+  });
+});
 
-      for (const path of protectedPaths) {
-        const isExcluded =
-          path.startsWith("/_next/static") ||
-          path.startsWith("/_next/image") ||
-          path === "/favicon.ico";
-        expect(isExcluded).toBe(false);
-      }
+describe("proxy when auth is not configured", () => {
+  beforeEach(() => {
+    state.configured = false;
+    // Even a presented session must not be trusted: it could only have been
+    // minted with the public placeholder secret.
+    state.session = { user: { email: "owner@example.com", name: "Owner" } };
+  });
 
-      // Test that excluded paths should NOT be processed by middleware
-      const excludedPaths = [
-        "/_next/static/chunks/main.js",
-        "/_next/image?url=/logo.png",
-        "/favicon.ico",
-      ];
+  it("fails closed with 401 for API routes despite a session", async () => {
+    for (const path of PROTECTED_API_ROUTES) {
+      expect((await call(path)).status, path).toBe(401);
+    }
+  });
 
-      for (const path of excludedPaths) {
-        const isExcluded =
-          path.startsWith("/_next/static") ||
-          path.startsWith("/_next/image") ||
-          path === "/favicon.ico";
-        expect(isExcluded).toBe(true);
-      }
-    });
+  it("fails closed with a sign-in redirect for pages despite a session", async () => {
+    expectRedirectToSignIn(await call("/setup/1"), "/setup/1");
+  });
+
+  it("still allows the sign-in page itself so misconfiguration is visible", async () => {
+    expectAllowed(await call("/api/auth/signin"));
+  });
+});
+
+describe("proxy matcher", () => {
+  it("excludes Next.js static assets from the proxy", () => {
+    expect(config.matcher.join(" ")).toContain("_next/static");
+    expect(config.matcher.join(" ")).toContain("_next/image");
   });
 });

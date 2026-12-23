@@ -2,12 +2,14 @@ import { createHmac } from "node:crypto";
 import { beforeEach, describe, expect, test, vi } from "vitest";
 import { NextRequest } from "next/server";
 import { fetchGcalEventsSince } from "@/lib/google-calendar/client";
+import { getNotionConfig } from "@/lib/settings";
 import { getNotionEvent } from "@/lib/notion/client";
 import { syncGcalToNotion, syncNotionToGcal } from "@/lib/sync/engine";
 import {
   getSyncState,
   getWebhookChannel,
   getNotionWebhook,
+  saveNotionWebhook,
   updateSyncState,
 } from "@/lib/webhook/channel-manager";
 import { acquireLock } from "@/lib/webhook/lock";
@@ -175,5 +177,77 @@ describe("Notion webhook delivery", () => {
   test("rejects a malformed signature without treating it as a server failure", async () => {
     expect((await notionPost(notionRequest("page.properties_updated", "bad"))).status).toBe(401);
     expect(syncNotionToGcal).not.toHaveBeenCalled();
+  });
+});
+
+describe("Notion webhook verification", () => {
+  const pendingSubscription = {
+    subscriptionId: "pending",
+    databaseId: "database",
+    verificationToken: "pending",
+    verified: false,
+    createdAt: new Date(),
+  };
+
+  function verificationRequest(token = "real-token-from-notion") {
+    return new NextRequest("https://example.com/api/webhooks/notion", {
+      method: "POST",
+      body: JSON.stringify({ verification_token: token }),
+    });
+  }
+
+  beforeEach(() => {
+    vi.mocked(getNotionConfig).mockRejectedValue(new Error("Notion config not available"));
+  });
+
+  test("accepts a token while the setup-saved subscription is pending, without echoing it", async () => {
+    vi.mocked(getNotionWebhook).mockResolvedValue(pendingSubscription);
+
+    const response = await notionPost(verificationRequest());
+    const body = await response.text();
+
+    expect(response.status).toBe(200);
+    expect(body).not.toContain("real-token-from-notion");
+    expect(saveNotionWebhook).toHaveBeenCalledWith({
+      subscriptionId: "pending",
+      databaseId: "database",
+      verificationToken: "real-token-from-notion",
+      createdAt: pendingSubscription.createdAt,
+      verified: false,
+    });
+  });
+
+  test("rejects a token when no subscription was saved by setup", async () => {
+    vi.mocked(getNotionWebhook).mockResolvedValue(null);
+
+    const response = await notionPost(verificationRequest());
+
+    expect(response.status).toBe(403);
+    expect(saveNotionWebhook).not.toHaveBeenCalled();
+  });
+
+  test("never overwrites a real token that is already stored", async () => {
+    vi.mocked(getNotionWebhook).mockResolvedValue({
+      ...pendingSubscription,
+      verificationToken: "existing-real-token",
+    });
+
+    const response = await notionPost(verificationRequest("attacker-token"));
+
+    expect(response.status).toBe(403);
+    expect(saveNotionWebhook).not.toHaveBeenCalled();
+  });
+
+  test("rejects a token once the subscription is verified", async () => {
+    vi.mocked(getNotionWebhook).mockResolvedValue({
+      ...pendingSubscription,
+      verified: true,
+      verificationToken: "existing-real-token",
+    });
+
+    const response = await notionPost(verificationRequest("attacker-token"));
+
+    expect(response.status).toBe(403);
+    expect(saveNotionWebhook).not.toHaveBeenCalled();
   });
 });

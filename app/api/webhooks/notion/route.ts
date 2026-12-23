@@ -67,18 +67,27 @@ export async function POST(request: NextRequest) {
     // This is sent by Notion when you click "Verify" in their UI
     // Notion sends { verification_token: "..." } with no type field
     if ("verification_token" in validatedBody) {
+      // Accept a token only while a subscription saved by the signed-in
+      // setup is pending verification (placeholder token, not yet verified).
+      // Never overwrite a token that has already been stored.
+      const existingSubscription = await getNotionWebhook();
+      const isPending =
+        existingSubscription !== null &&
+        !existingSubscription.verified &&
+        existingSubscription.verificationToken === "pending";
+
+      if (!isPending) {
+        return NextResponse.json({ error: "Webhook verification not expected" }, { status: 403 });
+      }
+
       console.log("🔐 Notion webhook verification request received");
-      console.log("Verification token:", validatedBody.verification_token);
 
       await logWebhookEvent({
         type: "setup",
         status: "success",
       });
 
-      // Store token even if Notion config isn't set up yet
-      // This allows webhook verification before full setup is complete
-      const existingSubscription = await getNotionWebhook();
-      let databaseId = existingSubscription?.databaseId || "pending";
+      let databaseId = existingSubscription.databaseId;
 
       // Always try to get databaseId from config
       const notionConfig = await getNotionConfig().catch(() => null);
@@ -87,18 +96,17 @@ export async function POST(request: NextRequest) {
       }
 
       await saveNotionWebhook({
-        subscriptionId: existingSubscription?.subscriptionId || "pending",
+        subscriptionId: existingSubscription.subscriptionId,
         databaseId,
         verificationToken: validatedBody.verification_token,
-        createdAt: existingSubscription?.createdAt || new Date(),
-        verified: existingSubscription?.verified || false,
+        createdAt: existingSubscription.createdAt,
+        verified: false,
       });
 
-      // Notion expects a 200 OK response
-      return NextResponse.json({
-        message: "Verification successful",
-        verificationToken: validatedBody.verification_token,
-      });
+      // Notion expects a 200 OK response. The token is not echoed back; the
+      // signed-in owner reads it later via GET /api/setup/sync to paste into
+      // the Notion UI.
+      return NextResponse.json({ message: "Verification successful" });
     }
 
     // For non-verification requests, check if subscription exists
