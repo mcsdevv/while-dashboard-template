@@ -48,6 +48,14 @@ describe("build-standalone template output", () => {
     expect(existsSync(join(outputDir, "proxy.ts"))).toBe(true);
   });
 
+  it("does not copy local env files into the template", () => {
+    // A developer's apps/dashboard/.env.local holds real secrets; the
+    // standalone build must never publish it to the public template.
+    expect(existsSync(join(outputDir, ".env.local"))).toBe(false);
+    expect(existsSync(join(outputDir, ".env"))).toBe(false);
+    expect(existsSync(join(outputDir, ".env.example"))).toBe(true);
+  });
+
   it("generated README deploy button asks for CRON_SECRET and SETTINGS_ENCRYPTION_KEY", () => {
     const readme = readFileSync(join(outputDir, "README.md"), "utf-8");
     expect(readme).toContain("CRON_SECRET,SETTINGS_ENCRYPTION_KEY");

@@ -29,6 +29,11 @@ function validateSignature(body: string, signature: string, verificationToken: s
   );
 }
 
+// How long a setup-saved "pending" subscription stays acceptable for a
+// verification_token POST. An abandoned setup must not leave the window
+// open forever; the owner re-runs setup to refresh the pending record.
+const PENDING_VERIFICATION_WINDOW_MS = 24 * 60 * 60 * 1000;
+
 /**
  * POST - Handle Notion webhook notifications
  *
@@ -71,10 +76,17 @@ export async function POST(request: NextRequest) {
       // setup is pending verification (placeholder token, not yet verified).
       // Never overwrite a token that has already been stored.
       const existingSubscription = await getNotionWebhook();
+      const pendingAgeMs =
+        existingSubscription !== null
+          ? Date.now() - new Date(existingSubscription.createdAt).getTime()
+          : Number.NaN;
+      const isFreshPending =
+        Number.isFinite(pendingAgeMs) && pendingAgeMs <= PENDING_VERIFICATION_WINDOW_MS;
       const isPending =
         existingSubscription !== null &&
         !existingSubscription.verified &&
-        existingSubscription.verificationToken === "pending";
+        existingSubscription.verificationToken === "pending" &&
+        isFreshPending;
 
       if (!isPending) {
         return NextResponse.json({ error: "Webhook verification not expected" }, { status: 403 });
@@ -115,6 +127,20 @@ export async function POST(request: NextRequest) {
     if (!subscription) {
       console.error("❌ No Notion webhook subscription found");
       return NextResponse.json({ error: "No webhook subscription configured" }, { status: 404 });
+    }
+
+    // The placeholder token is public (it ships in the source), so events
+    // signed with it prove nothing. Reject until Notion's real token has
+    // been stored by a verification request; also prevents a forged event
+    // from marking a pending subscription verified.
+    if (subscription.verificationToken === "pending") {
+      console.error("❌ Notion webhook event before verification completed");
+      await logWebhookEvent({
+        type: "error",
+        status: "failure",
+        error: "Webhook not verified",
+      });
+      return NextResponse.json({ error: "Webhook not verified" }, { status: 401 });
     }
 
     // Validate HMAC signature for regular events

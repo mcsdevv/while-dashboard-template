@@ -294,8 +294,13 @@ async function setupNotionWebhook(request: NextRequest): Promise<{
     }
 
     // Notion webhooks must be created through the UI, not via API
-    // Save a pending record and guide users to create the webhook manually
-    if (!existingSubscription) {
+    // Save a pending record and guide users to create the webhook manually.
+    // Refreshing an existing pending record lets the owner retry after the
+    // webhook's freshness window expires; a stored real token is never reset.
+    if (
+      !existingSubscription ||
+      (existingSubscription.verificationToken === "pending" && !existingSubscription.verified)
+    ) {
       await saveNotionWebhook({
         subscriptionId: "pending",
         databaseId: notionConfig.databaseId,

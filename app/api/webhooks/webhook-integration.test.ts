@@ -9,6 +9,7 @@ import {
   getSyncState,
   getWebhookChannel,
   getNotionWebhook,
+  markNotionWebhookVerified,
   saveNotionWebhook,
   updateSyncState,
 } from "@/lib/webhook/channel-manager";
@@ -178,6 +179,34 @@ describe("Notion webhook delivery", () => {
     expect((await notionPost(notionRequest("page.properties_updated", "bad"))).status).toBe(401);
     expect(syncNotionToGcal).not.toHaveBeenCalled();
   });
+
+  test("rejects events signed with the pending placeholder token", async () => {
+    // While setup is pending, the stored token is the public placeholder
+    // "pending". Anyone can sign with it, so events must not be accepted
+    // (or marked verified) until Notion's real token has been stored.
+    vi.mocked(getNotionWebhook).mockResolvedValue({
+      verified: false,
+      subscriptionId: "pending",
+      databaseId: "database",
+      verificationToken: "pending",
+      createdAt: new Date(),
+    });
+    const body = JSON.stringify({
+      type: "page.created",
+      entity: { id: "12345678-1234-4234-9234-123456789012" },
+    });
+    const signature = `sha256=${createHmac("sha256", "pending").update(body).digest("hex")}`;
+    const request = new NextRequest("https://example.com/api/webhooks/notion", {
+      method: "POST",
+      body,
+      headers: { "x-notion-signature": signature },
+    });
+
+    expect((await notionPost(request)).status).toBe(401);
+    expect(getNotionEvent).not.toHaveBeenCalled();
+    expect(syncNotionToGcal).not.toHaveBeenCalled();
+    expect(markNotionWebhookVerified).not.toHaveBeenCalled();
+  });
 });
 
 describe("Notion webhook verification", () => {
@@ -233,6 +262,20 @@ describe("Notion webhook verification", () => {
     });
 
     const response = await notionPost(verificationRequest("attacker-token"));
+
+    expect(response.status).toBe(403);
+    expect(saveNotionWebhook).not.toHaveBeenCalled();
+  });
+
+  test("rejects a token for a stale pending subscription", async () => {
+    // A pending record saved by an abandoned setup attempt must not stay
+    // acceptable forever; the owner re-runs setup to refresh it.
+    vi.mocked(getNotionWebhook).mockResolvedValue({
+      ...pendingSubscription,
+      createdAt: new Date(Date.now() - 8 * 86400000),
+    });
+
+    const response = await notionPost(verificationRequest());
 
     expect(response.status).toBe(403);
     expect(saveNotionWebhook).not.toHaveBeenCalled();
