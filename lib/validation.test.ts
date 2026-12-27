@@ -272,7 +272,7 @@ test("validateSafe - returns error result", () => {
 
   expect(result.success).toBe(false);
   if (!result.success) {
-    expect(result.error).toContain("Invalid enum value");
+    expect(result.error).toContain("Invalid option");
   }
 });
 

@@ -161,12 +161,12 @@ export type SyncState = z.infer<typeof syncStateSchema>;
  * Validate and parse data with Zod schema
  * Returns parsed data on success, throws detailed error on failure
  */
-export function validate<T>(schema: z.ZodSchema<T>, data: unknown): T {
+export function validate<T>(schema: z.ZodType<T>, data: unknown): T {
   try {
     return schema.parse(data);
   } catch (error) {
     if (error instanceof z.ZodError) {
-      const errors = error.errors.map((e) => `${e.path.join(".")}: ${e.message}`).join(", ");
+      const errors = error.issues.map((e) => `${e.path.join(".")}: ${e.message}`).join(", ");
       throw new Error(`Validation failed: ${errors}`);
     }
     throw error;
@@ -177,7 +177,7 @@ export function validate<T>(schema: z.ZodSchema<T>, data: unknown): T {
  * Safe validation that returns result object instead of throwing
  */
 export function validateSafe<T>(
-  schema: z.ZodSchema<T>,
+  schema: z.ZodType<T>,
   data: unknown,
 ): { success: true; data: T } | { success: false; error: string } {
   const result = schema.safeParse(data);
@@ -186,7 +186,7 @@ export function validateSafe<T>(
     return { success: true, data: result.data };
   }
 
-  const errors = result.error.errors.map((e) => `${e.path.join(".")}: ${e.message}`).join(", ");
+  const errors = result.error.issues.map((e) => `${e.path.join(".")}: ${e.message}`).join(", ");
   return { success: false, error: errors };
 }
 
@@ -255,7 +255,7 @@ export function sanitizeString(input: string, maxLength: number): string {
  */
 export async function parseJsonBody<T>(
   request: Request,
-  schema: z.ZodSchema<T>,
+  schema: z.ZodType<T>,
 ): Promise<{ success: true; data: T } | { success: false; error: string }> {
   try {
     const text = await request.text();

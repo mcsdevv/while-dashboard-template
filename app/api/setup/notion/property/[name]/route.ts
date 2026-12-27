@@ -27,7 +27,7 @@ export async function PATCH(
     const result = renameSchema.safeParse(body);
 
     if (!result.success) {
-      const errors = result.error.errors.map((e) => `${e.path.join(".")}: ${e.message}`).join(", ");
+      const errors = result.error.issues.map((e) => `${e.path.join(".")}: ${e.message}`).join(", ");
       return NextResponse.json({ error: "Validation failed", details: errors }, { status: 400 });
     }
 
