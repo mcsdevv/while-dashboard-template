@@ -5,17 +5,17 @@ import { ThemeToggle } from "./theme-toggle";
 
 const links = {
   product: [
-    { name: "Documentation", href: "https://while.so/docs" },
+    { name: "Documentation", href: "https://www.while.so/docs" },
     { name: "GitHub", href: "https://github.com/mcsdevv/while" },
     { name: "Issues", href: "https://github.com/mcsdevv/while/issues" },
   ],
   resources: [
-    { name: "Setup Guide", href: "https://while.so/docs/quickstart" },
-    { name: "Troubleshooting", href: "https://while.so/docs/guides/troubleshooting" },
-    { name: "Architecture", href: "https://while.so/docs/architecture" },
+    { name: "Setup Guide", href: "https://www.while.so/docs/quickstart" },
+    { name: "Troubleshooting", href: "https://www.while.so/docs/guides/troubleshooting" },
+    { name: "Architecture", href: "https://www.while.so/docs/architecture" },
   ],
   legal: [
-    { name: "Privacy Policy", href: "https://while.so/privacy" },
+    { name: "Privacy Policy", href: "https://www.while.so/privacy" },
   ],
 };
 
