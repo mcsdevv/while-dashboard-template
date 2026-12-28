@@ -20,7 +20,10 @@ async function getOAuth2Client(): Promise<OAuth2Client> {
 
   const config = await getGoogleConfig();
 
-  cachedOAuth2Client = new OAuth2Client(config.clientId, config.clientSecret);
+  cachedOAuth2Client = new OAuth2Client({
+    clientId: config.clientId,
+    clientSecret: config.clientSecret,
+  });
   cachedOAuth2Client.setCredentials({
     refresh_token: config.refreshToken,
   });

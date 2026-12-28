@@ -1,6 +1,6 @@
 {
   "name": "while-dashboard",
-  "version": "1.42.2",
+  "version": "1.42.4",
   "private": true,
   "scripts": {
     "dev": "PORT=3000 tsx ../../scripts/dev-with-port-fallback.ts",
@@ -17,14 +17,14 @@
   },
   "dependencies": {
     "@date-fns/tz": "^1.4.1",
-    "@googleapis/calendar": "^9.0.0",
+    "@googleapis/calendar": "^20.2.0",
     "@notionhq/client": "^2.2.15",
     "@tailwindcss/postcss": "^4.1.18",
     "@upstash/redis": "^1.41.1",
     "canvas-confetti": "^1.9.4",
     "date-fns": "^4.1.0",
     "geist": "^1.5.1",
-    "google-auth-library": "^9.0.0",
+    "google-auth-library": "^11.4.1",
     "input-otp": "^1.4.2",
     "lucide-react": "^0.563.0",
     "next": "16.5.3",

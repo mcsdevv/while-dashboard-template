@@ -87,7 +87,10 @@ async function testGoogleConnection(
   }
 
   try {
-    const oauth2Client = new OAuth2Client(clientConfig.clientId, clientConfig.clientSecret);
+    const oauth2Client = new OAuth2Client({
+      clientId: clientConfig.clientId,
+      clientSecret: clientConfig.clientSecret,
+    });
     oauth2Client.setCredentials({ refresh_token: settings.google.refreshToken });
 
     const calendarClient = calendar({ version: "v3", auth: oauth2Client });

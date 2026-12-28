@@ -45,7 +45,10 @@ export async function GET() {
     }
 
     // Create OAuth2 client
-    const oauth2Client = new OAuth2Client(clientConfig.clientId, clientConfig.clientSecret);
+    const oauth2Client = new OAuth2Client({
+      clientId: clientConfig.clientId,
+      clientSecret: clientConfig.clientSecret,
+    });
     oauth2Client.setCredentials({ refresh_token: settings.google.refreshToken });
 
     // Get calendar list

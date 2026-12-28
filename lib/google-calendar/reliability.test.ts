@@ -8,10 +8,26 @@ import {
 } from "./client";
 
 const api = vi.hoisted(() => ({ get: vi.fn(), patch: vi.fn(), list: vi.fn() }));
-vi.mock("@googleapis/calendar", () => ({ calendar: () => ({ events: api }) }));
+const wiring = vi.hoisted(() => ({
+  calendarOptions: [] as Array<Record<string, unknown>>,
+  oauthClients: [] as Array<{ options: unknown; credentials: unknown }>,
+}));
+vi.mock("@googleapis/calendar", () => ({
+  calendar: (options: Record<string, unknown>) => {
+    wiring.calendarOptions.push(options);
+    return { events: api };
+  },
+}));
 vi.mock("google-auth-library", () => ({
   OAuth2Client: class {
-    setCredentials() {}
+    record: { options: unknown; credentials: unknown };
+    constructor(options: unknown) {
+      this.record = { options, credentials: undefined };
+      wiring.oauthClients.push(this.record);
+    }
+    setCredentials(credentials: unknown) {
+      this.record.credentials = credentials;
+    }
   },
 }));
 vi.mock("@/lib/settings", () => ({
@@ -35,8 +51,29 @@ const event = {
 describe("Google Calendar reconciliation", () => {
   beforeEach(() => {
     vi.resetAllMocks();
+    wiring.calendarOptions.length = 0;
+    wiring.oauthClients.length = 0;
     resetGcalClient();
     api.get.mockResolvedValue({ data: event });
+  });
+
+  test("constructs Google clients with the current library options shapes", async () => {
+    api.list.mockResolvedValue({ data: { items: [event] } });
+    await fetchGcalEvents();
+
+    expect(wiring.oauthClients).toHaveLength(1);
+    expect(wiring.oauthClients[0]!.options).toEqual({
+      clientId: "client",
+      clientSecret: "secret",
+    });
+    expect(wiring.oauthClients[0]!.credentials).toEqual({ refresh_token: "token" });
+    expect(wiring.calendarOptions).toHaveLength(1);
+    expect(wiring.calendarOptions[0]).toEqual({
+      version: "v3",
+      auth: expect.anything(),
+      timeout: 10_000,
+      retry: false,
+    });
   });
 
   test("does not echo an unchanged event back to Google", async () => {
