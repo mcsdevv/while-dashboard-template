@@ -272,8 +272,9 @@ export function SetupWizard({ currentStep }: SetupWizardProps) {
                   Storage not configured
                 </p>
                 <p className="text-amber-700/90 dark:text-amber-300">
-                  While needs Upstash KV to save your settings. Redeploy using the Vercel deploy
-                  button to provision storage. Until then, changes won&apos;t persist.
+                  While needs Upstash KV to save your settings. Set KV_REST_API_URL and
+                  KV_REST_API_TOKEN in your server&apos;s environment to provision storage. Until
+                  then, changes won&apos;t persist.
                 </p>
               </div>
             </div>

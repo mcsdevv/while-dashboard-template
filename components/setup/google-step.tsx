@@ -35,7 +35,7 @@ function getActionableErrorMessage(error: string, redirectUri: string): string {
   const lowerError = error.toLowerCase();
 
   if (lowerError.includes("not configured") || lowerError.includes("client_id")) {
-    return "Missing Google credentials. Add GOOGLE_CLIENT_ID and GOOGLE_CLIENT_SECRET in Vercel → Settings → Environment Variables, then redeploy.";
+    return "Missing Google credentials. Add GOOGLE_CLIENT_ID and GOOGLE_CLIENT_SECRET to your server's environment variables, then restart the app.";
   }
 
   if (lowerError.includes("redirect") || lowerError.includes("redirect_uri_mismatch")) {
@@ -75,7 +75,7 @@ export function GoogleStep({ status, onBack, onNext }: GoogleStepProps) {
   const redirectUri =
     typeof window !== "undefined"
       ? `${window.location.origin}/api/auth/callback/google`
-      : "https://your-app.vercel.app/api/auth/callback/google";
+      : "https://your-domain.com/api/auth/callback/google";
 
   // Validate credentials on mount if configured
   useEffect(() => {
@@ -222,7 +222,7 @@ export function GoogleStep({ status, onBack, onNext }: GoogleStepProps) {
 
                   <div>
                     <p className="text-sm text-muted-foreground mb-1">
-                      4. Copy your Client ID and Secret, then add them to Vercel:
+                      4. Copy your Client ID and Secret, then add them to your server's environment:
                     </p>
                     <ul className="text-sm text-muted-foreground list-disc list-inside space-y-1 ml-1">
                       <li>

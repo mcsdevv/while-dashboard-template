@@ -106,7 +106,7 @@ Tests run automatically on:
 
 - Every push to `main` branch
 - Every pull request
-- Before deployment to Vercel
+- Before deployment
 
 Tests must pass before code can be merged or deployed.
 

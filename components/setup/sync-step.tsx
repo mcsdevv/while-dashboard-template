@@ -37,7 +37,7 @@ interface SyncStatusResponse {
     /** Verification token for pasting into Notion UI */
     verificationToken?: string;
   };
-  /** External webhook URL if configured (WEBHOOK_URL or VERCEL_PROJECT_PRODUCTION_URL) */
+  /** External webhook URL if configured via WEBHOOK_URL */
   externalWebhookUrl?: string | null;
 }
 
@@ -287,7 +287,7 @@ export function SyncStep({ onBack, onNext }: SyncStepProps) {
               <p className="text-amber-700/90 dark:text-amber-300">
                 Add{" "}
                 <code className="px-1 py-0.5 bg-amber-500/20 rounded font-mono text-xs">
-                  WEBHOOK_URL=https://your-app.vercel.app
+                  WEBHOOK_URL=https://your-domain.com
                 </code>{" "}
                 to{" "}
                 <code className="px-1 py-0.5 bg-amber-500/20 rounded font-mono text-xs">

@@ -24,7 +24,7 @@ export async function GET() {
         {
           error: "Google OAuth not configured",
           details:
-            "Add GOOGLE_CLIENT_ID and GOOGLE_CLIENT_SECRET in Vercel → Settings → Environment Variables, then redeploy.",
+            "Add GOOGLE_CLIENT_ID and GOOGLE_CLIENT_SECRET to your server's environment variables, then restart the app.",
           code: "NOT_CONFIGURED",
         },
         { status: 400 },
@@ -92,7 +92,7 @@ export async function GET() {
           {
             error: "Invalid OAuth credentials",
             details:
-              "Your GOOGLE_CLIENT_ID or GOOGLE_CLIENT_SECRET may have changed. Update them in Vercel → Settings → Environment Variables.",
+              "Your GOOGLE_CLIENT_ID or GOOGLE_CLIENT_SECRET may have changed. Update them in your server's environment variables.",
             code: "INVALID_CLIENT",
           },
           { status: 401 },

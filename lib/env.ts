@@ -1,7 +1,7 @@
 import { z } from "zod";
 
 const envSchema = z.object({
-  // Notion (required at runtime, optional at build time for Vercel)
+  // Notion (required at runtime, optional at build time)
   NOTION_API_TOKEN: z.string().optional(),
   NOTION_DATABASE_ID: z.string().optional(),
 

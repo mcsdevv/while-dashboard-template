@@ -2,20 +2,19 @@
 
 Bidirectional, real-time sync between Notion calendar databases and Google Calendar.
 
-[![Deploy with Vercel](https://vercel.com/button)](https://vercel.com/new/clone?repository-url=https%3A%2F%2Fgithub.com%2Fmcsdevv%2Fwhile-dashboard-template&env=NEXTAUTH_SECRET,GOOGLE_CLIENT_ID,GOOGLE_CLIENT_SECRET,NOTION_API_TOKEN,AUTHORIZED_EMAILS,CRON_SECRET,SETTINGS_ENCRYPTION_KEY&envDescription=Required%20environment%20variables%20for%20While&envLink=https%3A%2F%2Fwhile.so%2Fdocs%2Fsetup%2Fvercel&project-name=while&repository-name=while&stores=%5B%7B%22type%22%3A%22integration%22%2C%22integrationSlug%22%3A%22upstash%22%2C%22productSlug%22%3A%22upstash-kv%22%7D%5D)
-
 ## Quick Start
 
-1. Click **Deploy with Vercel** above
-2. Configure environment variables
-3. Complete setup wizard at `/setup`
-4. Start syncing!
+1. Copy `.env.example` to `.env.local` and set your environment variables (including your Upstash Redis `KV_REST_API_URL` / `KV_REST_API_TOKEN`)
+2. Install dependencies and build: `pnpm install && pnpm build`
+3. Start the app: `pnpm start`
+4. Complete setup wizard at `/setup`
+5. Schedule the cron endpoints below with your server's scheduler, then start syncing!
 
 ## Prerequisites
 
 - **Google Cloud Project** with Calendar API enabled ([Guide](https://while.so/docs/setup/google))
 - **Notion Integration** ([Guide](https://while.so/docs/setup/notion))
-- **Vercel Account** (Redis storage included via Vercel Marketplace)
+- **Redis storage** (an [Upstash](https://upstash.com) database for sync state and settings)
 
 ## Local Development
 
@@ -42,6 +41,13 @@ See `.env.example` for all configuration options.
 | `AUTHORIZED_EMAILS` | Yes | Allowed email patterns (e.g., `*@company.com`) |
 | `CRON_SECRET` | Yes | Shared secret for cron jobs (`openssl rand -base64 32`) |
 | `SETTINGS_ENCRYPTION_KEY` | Recommended | 32-byte base64 key for credential encryption (`openssl rand -base64 32`) |
+
+## Scheduled jobs
+
+Point your server's scheduler (cron, systemd timer, etc.) at these endpoints daily, with header `Authorization: Bearer $CRON_SECRET`:
+
+- `03:00` — `/api/cron/sync-notion` (fallback sync)
+- `12:00` — `/api/cron/renew-webhook` (Google webhook renewal)
 
 ## Documentation
 

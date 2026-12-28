@@ -24,21 +24,8 @@ afterAll(() => {
 });
 
 describe("build-standalone template output", () => {
-  it("contains vercel.json with both crons", () => {
-    const vercelPath = join(outputDir, "vercel.json");
-    expect(existsSync(vercelPath)).toBe(true);
-
-    const crons = JSON.parse(readFileSync(vercelPath, "utf-8")).crons as {
-      path: string;
-      schedule: string;
-    }[];
-    expect(crons.map((cron) => cron.path).sort()).toEqual([
-      "/api/cron/renew-webhook",
-      "/api/cron/sync-notion",
-    ]);
-    for (const cron of crons) {
-      expect(cron.schedule).toBeTruthy();
-    }
+  it("does not ship vercel.json (crons are documented in the README instead)", () => {
+    expect(existsSync(join(outputDir, "vercel.json"))).toBe(false);
   });
 
   it("contains proxy.ts whenever the dashboard has one", () => {
@@ -56,8 +43,12 @@ describe("build-standalone template output", () => {
     expect(existsSync(join(outputDir, ".env.example"))).toBe(true);
   });
 
-  it("generated README deploy button asks for CRON_SECRET and SETTINGS_ENCRYPTION_KEY", () => {
+  it("generated README has no Vercel deploy button and documents cron secrets and schedules", () => {
     const readme = readFileSync(join(outputDir, "README.md"), "utf-8");
-    expect(readme).toContain("CRON_SECRET,SETTINGS_ENCRYPTION_KEY");
+    expect(readme).not.toContain("vercel.com");
+    expect(readme).toContain("CRON_SECRET");
+    expect(readme).toContain("SETTINGS_ENCRYPTION_KEY");
+    expect(readme).toContain("/api/cron/sync-notion");
+    expect(readme).toContain("/api/cron/renew-webhook");
   });
 });

@@ -40,10 +40,10 @@ function isLocalhostRequest(request: NextRequest): boolean {
 
 /**
  * Gets the effective webhook base URL from environment variables.
- * Priority: WEBHOOK_URL > VERCEL_PROJECT_PRODUCTION_URL
+ * Priority: WEBHOOK_URL, then null (callers fall back to request origin).
  *
  * This allows webhooks to be set up from localhost during development
- * by pointing to the production Vercel URL.
+ * by pointing WEBHOOK_URL at the production URL.
  */
 function getWebhookBaseUrl(): string | null {
   // First, check explicit WEBHOOK_URL
@@ -62,13 +62,6 @@ function getWebhookBaseUrl(): string | null {
     } catch (error) {
       console.warn("Invalid WEBHOOK_URL; cannot derive base URL.", error);
     }
-  }
-
-  // Fallback to Vercel's production URL (automatically set on Vercel deployments)
-  const vercelProductionUrl = process.env.VERCEL_PROJECT_PRODUCTION_URL;
-  if (vercelProductionUrl) {
-    // VERCEL_PROJECT_PRODUCTION_URL doesn't include protocol
-    return `https://${vercelProductionUrl}`;
   }
 
   return null;
@@ -110,13 +103,7 @@ function buildWebhookUrl(request: NextRequest, provider: "google" | "notion"): s
     }
   }
 
-  // Fallback to Vercel's production URL (useful for localhost development)
-  const vercelProductionUrl = process.env.VERCEL_PROJECT_PRODUCTION_URL;
-  if (vercelProductionUrl) {
-    return `https://${vercelProductionUrl}${webhookPath}`;
-  }
-
-  // Default: use request origin
+  // Default: use request origin (the public URL the app is served from)
   const origin =
     request.nextUrl.origin ||
     `${request.headers.get("x-forwarded-proto") || "https"}://${request.headers.get("host")}`;
@@ -181,12 +168,12 @@ export async function GET(request: NextRequest) {
 }
 
 export async function POST(request: NextRequest) {
-  // Allow localhost if WEBHOOK_URL or VERCEL_PROJECT_PRODUCTION_URL provides a valid external URL
+  // Allow localhost if WEBHOOK_URL provides a valid external URL
   if (isLocalhostRequest(request) && !hasValidExternalWebhookUrl()) {
     return NextResponse.json(
       {
         error:
-          "Webhooks require a publicly accessible URL. Either deploy your app, or set WEBHOOK_URL or VERCEL_PROJECT_PRODUCTION_URL to point to your production deployment.",
+          "Webhooks require a publicly accessible URL. Either deploy your app, or set WEBHOOK_URL to point to your production deployment.",
       },
       { status: 400 },
     );
